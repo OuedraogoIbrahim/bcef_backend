@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Client\AuthController;
+use App\Http\Controllers\Client\DriverController;
 use App\Http\Controllers\Client\ListingController;
 use App\Http\Controllers\Client\PaymentController;
 use App\Http\Controllers\Client\ProfileController;
@@ -13,13 +14,14 @@ use Illuminate\Support\Facades\Route;
 | Préfixe : /v1/client  (défini dans bootstrap/app.php)
 | Authentification : Laravel Sanctum (auth:sanctum)
 |
-| Deux types de routes :
-|   - Publiques  : Inscription, Connexion, Navigation du catalogue
-|   - Protégées : Profil, Paiements, Activation de compte
+| Trois niveaux d'accès :
+|   - Ouvert     : inscription, connexion, paramètres d'habillage de la plateforme
+|   - Authentifié : catalogue, catégories et chauffeurs — tous espaces confondus
+|   - Client      : profil, paiements, activation de l'accès à vie
 */
 
 // ============================================================
-// SECTION 1 : ROUTES PUBLIQUES (sans authentification)
+// SECTION 1 : ROUTES OUVERTES (sans authentification)
 // ============================================================
 
 // --- Authentification ---
@@ -30,22 +32,41 @@ Route::prefix('auth')->name('auth.')->group(function () {
     Route::post('login', [AuthController::class, 'login'])->name('login');
 });
 
-// --- Catalogue public (visible sans compte) ---
-Route::prefix('listings')->name('listings.')->group(function () {
-    // Parcourir les annonces publiées (filtre : catégorie, type, prix, recherche)
-    Route::get('/', [ListingController::class, 'index'])->name('index');
-    // Détail d'une annonce publiée
-    Route::get('{listing}', [ListingController::class, 'show'])->name('show');
-});
-
-// --- Catégories publiques (pour alimenter les filtres du front) ---
-Route::get('categories', [\App\Http\Controllers\Client\CategoryController::class, 'index'])->name('categories.index');
-
 // --- Paramètres publics (nom de la plateforme, logo, contacts support) ---
+// Seule donnée ouverte : les écrans de connexion s'en habillent avant qu'un
+// token n'existe.
 Route::get('settings', [\App\Http\Controllers\Client\SettingController::class, 'index'])->name('settings.index');
 
 // ============================================================
-// SECTION 2 : ROUTES PROTÉGÉES — Sanctum + rôle client
+// SECTION 2 : CATALOGUE & CHAUFFEURS — réservé aux comptes authentifiés
+// ============================================================
+// Aucune consultation anonyme : il faut un compte pour parcourir les annonces.
+// Ouvert aux trois espaces (un fournisseur ou un administrateur connecté peut
+// naviguer dans le catalogue) — d'où l'absence de contrainte de rôle ici. Le
+// masquage des coordonnées reste piloté par `has_lifetime_access` dans les
+// contrôleurs.
+Route::middleware('auth:sanctum')->group(function () {
+
+    // --- Catalogue ---
+    Route::prefix('listings')->name('listings.')->group(function () {
+        // Parcourir les annonces publiées (filtre : catégorie, type, prix, recherche)
+        Route::get('/', [ListingController::class, 'index'])->name('index');
+        // Détail d'une annonce publiée
+        Route::get('{listing}', [ListingController::class, 'show'])->name('show');
+    });
+
+    // --- Catégories (pour alimenter les filtres du front) ---
+    Route::get('categories', [\App\Http\Controllers\Client\CategoryController::class, 'index'])->name('categories.index');
+
+    // --- Chauffeurs (page /chauffeurs : liste filtrable) ---
+    // Vue réduite du vivier : `internal_notes` n'est jamais servi et le
+    // téléphone est masqué sans accès à vie. La gestion reste sur
+    // /v1/admin/drivers.
+    Route::get('drivers', [DriverController::class, 'index'])->name('drivers.index');
+});
+
+// ============================================================
+// SECTION 3 : ROUTES PROTÉGÉES — Sanctum + rôle client
 // ============================================================
 Route::middleware(['auth:sanctum', 'role:client'])->group(function () {
 
@@ -62,7 +83,7 @@ Route::middleware(['auth:sanctum', 'role:client'])->group(function () {
     });
 
     // ----------------------------------------------------------
-    // SECTION 3 : PROFIL CLIENT
+    // SECTION 4 : PROFIL CLIENT
     // ----------------------------------------------------------
     Route::prefix('profile')->name('profile.')->group(function () {
         // Modifier ses informations personnelles (nom, prénom, téléphone)
@@ -72,7 +93,7 @@ Route::middleware(['auth:sanctum', 'role:client'])->group(function () {
     });
 
     // ----------------------------------------------------------
-    // SECTION 4 : PAIEMENTS — Activation du compte
+    // SECTION 5 : PAIEMENTS — Activation du compte
     // ----------------------------------------------------------
     // Un client doit payer un accès à vie pour contacter les fournisseurs
     Route::prefix('payments')->name('payments.')->group(function () {
@@ -82,8 +103,10 @@ Route::middleware(['auth:sanctum', 'role:client'])->group(function () {
         Route::get('{payment}', [PaymentController::class, 'show'])->name('show');
         // Initier le paiement d'activation de compte (accès à vie)
         // Selon payment_gateway_active :
-        //   → true  : retourne un payment_url Orange Money
+        //   → true  : mode gateway (numéro + OTP)
         //   → false : retourne les instructions de paiement manuel
         Route::post('activate', [PaymentController::class, 'activateAccount'])->name('activate-account');
+        // Valider le paiement automatique Orange Money (numéro + OTP)
+        Route::post('gateway-activate', [PaymentController::class, 'gatewayActivate'])->name('gateway-activate');
     });
 });

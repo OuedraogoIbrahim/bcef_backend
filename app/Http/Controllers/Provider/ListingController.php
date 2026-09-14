@@ -6,10 +6,12 @@ use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
 use App\Models\Listing;
 use App\Models\ListingImage;
+use App\Support\ProviderCategoryAccess;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 
 /**
  * ListingController (Provider) — Gestion des annonces par le fournisseur
@@ -18,6 +20,7 @@ use Illuminate\Support\Str;
  *   - Création → statut automatique : pending_validation
  *   - Modification / Suppression : uniquement si statut draft ou rejected
  *   - Images : endpoint séparé des données
+ *   - Catégorie : limitée à l'activité du rôle (voir ProviderCategoryAccess)
  *
  * Le fournisseur ne voit QUE ses propres annonces.
  */
@@ -53,8 +56,15 @@ class ListingController extends Controller
     {
         $user = $request->user();
 
+        // La catégorie est bornée par l'activité du rôle : un vendeur de
+        // véhicules ne publie pas d'électroménager. Le contrôle vit ici et non
+        // dans le formulaire — le front filtre la liste par confort, mais rien
+        // n'empêche un appel direct à l'API.
         $data = $request->validate([
-            'category_id'   => ['required', 'exists:categories,id'],
+            'category_id'   => [
+                'required',
+                Rule::in(ProviderCategoryAccess::allowedIdsFor($user)),
+            ],
             'title'         => ['required', 'string', 'max:200'],
             'description'   => ['required', 'string'],
             'price'         => ['required', 'numeric', 'min:0'],
@@ -65,6 +75,8 @@ class ListingController extends Controller
             'cargo_type'    => ['nullable', 'string', 'max:100'],
             // Attributs techniques libres (marque, modèle, année...)
             'attributes'    => ['nullable', 'array'],
+        ], [
+            'category_id.in' => ProviderCategoryAccess::refusalMessage($user),
         ]);
 
         $listing = $user->listings()->create([
@@ -115,8 +127,20 @@ class ListingController extends Controller
             ], 422);
         }
 
+        $user = $request->user();
+
+        // Même borne qu'à la création, avec une exception : la catégorie déjà
+        // portée par l'annonce reste acceptée. Sans elle, un fournisseur ne
+        // pourrait plus corriger une annonce rejetée si l'administration a
+        // désactivé la catégorie entre-temps — rien n'empêche de désactiver une
+        // catégorie système.
+        $allowedCategoryIds = array_values(array_unique([
+            ...ProviderCategoryAccess::allowedIdsFor($user),
+            $listing->category_id,
+        ]));
+
         $data = $request->validate([
-            'category_id'  => ['sometimes', 'exists:categories,id'],
+            'category_id'  => ['sometimes', Rule::in($allowedCategoryIds)],
             'title'        => ['sometimes', 'string', 'max:200'],
             'description'  => ['sometimes', 'string'],
             'price'        => ['sometimes', 'numeric', 'min:0'],
@@ -125,6 +149,8 @@ class ListingController extends Controller
             'destination'  => ['nullable', 'string', 'max:150'],
             'cargo_type'   => ['nullable', 'string', 'max:100'],
             'attributes'   => ['nullable', 'array'],
+        ], [
+            'category_id.in' => ProviderCategoryAccess::refusalMessage($user),
         ]);
 
         // Si une annonce rejetée est modifiée, elle repasse en pending_validation

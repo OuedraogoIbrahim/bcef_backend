@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\Auth\LoginRequest;
 use App\Models\AuditLog;
+use App\Support\ApiErrorCode;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -27,6 +28,7 @@ class AuthController extends Controller
         if (! auth()->attempt($credentials)) {
             return response()->json([
                 'message' => 'Identifiants incorrects.',
+                'code' => ApiErrorCode::INVALID_CREDENTIALS,
             ], 401);
         }
 
@@ -36,16 +38,17 @@ class AuthController extends Controller
         if (! $user->is_active) {
             auth()->logout();
             return response()->json([
-                'message' => 'Votre compte est désactivé. Contactez l\'administrateur.',
+                'message' => ApiErrorCode::ACCOUNT_DEACTIVATED_MESSAGE,
+                'code' => ApiErrorCode::ACCOUNT_DEACTIVATED,
             ], 403);
         }
 
-        // Vérifier que l'utilisateur a bien le rôle admin
-        $isAdmin = $user->roles()->where('slug', 'admin')->exists();
-        if (! $isAdmin) {
+        // Vérifier que l'utilisateur a bien le rôle admin ou un rôle non-système (personnalisé)
+        if (! $user->hasAdminAccess()) {
             auth()->logout();
             return response()->json([
-                'message' => 'Accès réservé aux administrateurs.',
+                'message' => 'Accès réservé aux administrateurs et au personnel autorisé.',
+                'code' => ApiErrorCode::WRONG_SPACE,
             ], 403);
         }
 
@@ -55,20 +58,16 @@ class AuthController extends Controller
 
         AuditLog::record(
             action: 'auth.login',
-            description: "L'administrateur {$user->first_name} {$user->last_name} s'est connecté.",
+            description: "Connexion à l'espace administration de {$user->first_name} {$user->last_name}.",
             auditable: $user
         );
+
+        $user->load(['roles.permissions', 'company']);
 
         return response()->json([
             'message' => 'Connexion réussie.',
             'token' => $token,
-            'user' => [
-                'id' => $user->id,
-                'first_name' => $user->first_name,
-                'last_name' => $user->last_name,
-                'email' => $user->email,
-                'roles' => $user->roles->pluck('slug'),
-            ],
+            'user' => $user,
         ]);
     }
 
@@ -83,7 +82,7 @@ class AuthController extends Controller
 
         AuditLog::record(
             action: 'auth.logout',
-            description: "L'administrateur {$user->first_name} {$user->last_name} s'est déconnecté.",
+            description: "Déconnexion de l'espace administration de {$user->first_name} {$user->last_name}.",
             auditable: $user
         );
 

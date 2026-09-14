@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
 use App\Models\Payment;
 use App\Models\Setting;
+use App\Services\PaymentService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -90,39 +91,17 @@ class PaymentController extends Controller
         }
 
         // Récupérer le montant depuis les paramètres système
-        $amount         = (float) (Setting::get('lifetime_access_fee') ?? 5000);
-        $gatewayActive  = Setting::get('payment_gateway_active') === true
-                          || Setting::get('payment_gateway_active') === 'true';
+        $amount        = (float) (Setting::get('client_lifetime_access_fee') ?? Setting::get('lifetime_access_fee') ?? 10000);
+        $gatewayActive = PaymentService::isGatewayActive();
 
         if ($gatewayActive) {
-            // ----------------------------------------------------------
-            // MODE AUTOMATIQUE : Intégration Orange Money (simulation)
-            // En production : remplacer par l'appel réel à l'API Orange
-            // ----------------------------------------------------------
-            $payment = Payment::create([
-                'user_id'               => $user->id,
-                'type'                  => 'client_lifetime_access',
-                'amount'                => $amount,
-                'currency'              => 'XOF',
-                'payment_method'        => 'orange_money',
-                'status'                => 'pending',
-                'is_manual'             => false,
-                'transaction_reference' => 'OM-ACT-' . strtoupper(uniqid()),
-            ]);
-
-            AuditLog::record(
-                'payment.client_activation_initiated',
-                "Client {$user->first_name} {$user->last_name} a initié l'activation via Orange Money ({$amount} XOF).",
-                $payment
-            );
-
             return response()->json([
-                'message'     => 'Paiement Orange Money initié. Complétez le paiement pour activer votre compte.',
-                'mode'        => 'gateway',
-                'amount'      => $amount,
-                'currency'    => 'XOF',
-                'payment_url' => "https://api.orange.com/orange-money-webpay/bf/v1/webpayment?token={$payment->transaction_reference}",
-                'data'        => $payment,
+                'message'    => 'Paiement sécurisé par Orange Money.',
+                'mode'       => 'gateway',
+                'amount'     => $amount,
+                'currency'   => 'XOF',
+                'method'     => 'Orange Money',
+                'user_phone' => $user->phone ?? '',
             ]);
         }
 
@@ -130,8 +109,11 @@ class PaymentController extends Controller
         // MODE MANUEL : Instructions de paiement par Orange Money
         // L'admin enregistre et confirme le paiement depuis son espace
         // ----------------------------------------------------------
-        $orangeNumber = Setting::get('manual_payment_orange_number') ?? 'Non configuré';
-        $accountName  = Setting::get('manual_payment_account_name') ?? 'BCEF / Seatle Expertise';
+        $orangeNumber = Setting::get('manual_payment_orange_number')
+            ?: Setting::get('payment_orange_merchant_number')
+            ?: 'Non configuré';
+        $accountName  = Setting::get('manual_payment_account_name')
+            ?: 'BCEF / Seatle Expertise';
 
         // Créer un enregistrement de paiement en attente pour le tracking
         $payment = Payment::create([
@@ -160,10 +142,53 @@ class PaymentController extends Controller
                 'method'        => 'Orange Money',
                 'orange_number' => $orangeNumber,
                 'account_name'  => $accountName,
-                'reference'     => $payment->transaction_reference,
-                'note'          => 'Envoyez votre reçu de paiement à l\'administration en mentionnant la référence : ' . $payment->transaction_reference,
+                'note'          => 'Envoyez votre reçu de paiement à l\'administration pour validation de votre accès.',
             ],
             'data' => $payment,
+        ]);
+    }
+
+    /**
+     * Valider le paiement d'accès à vie par Orange Money (numéro + OTP).
+     *
+     * POST /v1/client/payments/gateway-activate
+     * Body: { "phone": "70000000", "otp": "123456" }
+     */
+    public function gatewayActivate(Request $request, PaymentService $paymentService): JsonResponse
+    {
+        $request->validate([
+            'phone' => ['required', 'string', 'min:8'],
+            'otp'   => ['required', 'string', 'min:4'],
+        ]);
+
+        $user = $request->user();
+
+        if ($user->has_lifetime_access) {
+            return response()->json([
+                'message' => 'Votre compte est déjà activé.',
+            ], 422);
+        }
+
+        $amount = (float) (Setting::get('client_lifetime_access_fee') ?? Setting::get('lifetime_access_fee') ?? 10000);
+
+        $result = $paymentService->payWithOrangeMoney(
+            user: $user,
+            amount: $amount,
+            phone: $request->phone,
+            otp: $request->otp,
+            type: 'client_lifetime_access'
+        );
+
+        if (!$result['success']) {
+            return response()->json([
+                'message' => $result['message'],
+            ], 422);
+        }
+
+        return response()->json([
+            'message' => 'Paiement Orange Money validé avec succès ! Votre accès à vie est activé.',
+            'data'    => $result['payment'],
+            'user'    => $user->fresh(),
         ]);
     }
 }

@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Provider\AuthController;
+use App\Http\Controllers\Provider\CategoryController;
 use App\Http\Controllers\Provider\CompanyController;
 use App\Http\Controllers\Provider\DocumentAssignmentController;
 use App\Http\Controllers\Provider\IdentityDocumentController;
@@ -14,7 +15,7 @@ use Illuminate\Support\Facades\Route;
 |--------------------------------------------------------------------------
 | Préfixe : /v1/provider  (défini dans bootstrap/app.php)
 | Authentification : Laravel Sanctum (auth:sanctum)
-| RBAC : middleware('role:vehicle_seller,appliance_seller,transporter,rental')
+| RBAC : middleware('role:vehicle_seller,appliance_seller,transporter')
 |
 | Note : Le compte est créé par l'Admin. Le fournisseur reçoit ses identifiants
 | et se connecte ici pour compléter son profil et gérer ses annonces.
@@ -33,7 +34,7 @@ Route::prefix('auth')->name('auth.')->group(function () {
 // ============================================================
 Route::middleware([
     'auth:sanctum',
-    'role:vehicle_seller,appliance_seller,transporter,rental',
+    'role:vehicle_seller,appliance_seller,transporter',
 ])->group(function () {
 
     // ----------------------------------------------------------
@@ -78,6 +79,10 @@ Route::middleware([
     // ----------------------------------------------------------
     // SECTION 4 : ANNONCES (LISTINGS)
     // ----------------------------------------------------------
+    // Catégories ouvertes à son activité — alimente le formulaire d'annonce.
+    // Un vendeur de véhicules n'y voit que « Véhicules », etc.
+    Route::get('categories', [CategoryController::class, 'index'])->name('categories.index');
+
     Route::prefix('listings')->name('listings.')->group(function () {
         // Voir uniquement ses propres annonces avec filtres (status)
         Route::get('/', [ListingController::class, 'index'])->name('index');
@@ -108,9 +113,11 @@ Route::middleware([
         Route::get('{payment}', [PaymentController::class, 'show'])->name('show');
         // Initier le paiement des frais de publication d'une annonce
         // Selon le paramètre payment_gateway_active :
-        //   → true  : retourne un payment_url Orange Money
+        //   → true  : mode gateway (numéro + OTP)
         //   → false : retourne les instructions de paiement manuel
         Route::post('initiate', [PaymentController::class, 'initiate'])->name('initiate');
+        // Valider le paiement automatique Orange Money (numéro + OTP)
+        Route::post('gateway-pay', [PaymentController::class, 'gatewayPay'])->name('gateway-pay');
     });
 
     // ----------------------------------------------------------

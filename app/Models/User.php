@@ -77,4 +77,79 @@ class User extends Authenticatable
     {
         return $this->hasMany(AuditLog::class);
     }
+
+    /**
+     * Vérifie si l'utilisateur possède l'accès à l'espace administration.
+     * Autorisé pour le rôle 'admin' et pour tous les rôles personnalisés non-système.
+     */
+    public function hasAdminAccess(): bool
+    {
+        if ($this->relationLoaded('roles')) {
+            return $this->roles->contains(function (Role $role) {
+                return $role->slug === 'admin' || ! $role->isSystem();
+            });
+        }
+
+        return $this->roles()
+            ->where(function ($query) {
+                $query->where('slug', 'admin')
+                    ->orWhereNotIn('slug', Role::SYSTEM_SLUGS);
+            })
+            ->exists();
+    }
+
+    /**
+     * Retourne la liste unique des slugs de permissions de l'utilisateur.
+     *
+     * @return array<string>
+     */
+    public function permissionSlugs(): array
+    {
+        if ($this->hasRole('admin')) {
+            return Permission::pluck('slug')->toArray();
+        }
+
+        if ($this->relationLoaded('roles')) {
+            return $this->roles
+                ->flatMap(fn (Role $role) => $role->relationLoaded('permissions') ? $role->permissions : $role->permissions()->get())
+                ->pluck('slug')
+                ->unique()
+                ->values()
+                ->toArray();
+        }
+
+        return Permission::whereHas('roles.users', fn ($q) => $q->where('users.id', $this->id))
+            ->pluck('slug')
+            ->unique()
+            ->values()
+            ->toArray();
+    }
+
+    /**
+     * Vérifie si l'utilisateur possède un ou plusieurs rôles donnés.
+     *
+     * @param string|array<string> $roles
+     */
+    public function hasRole(string|array $roles): bool
+    {
+        $roles = (array) $roles;
+
+        if ($this->relationLoaded('roles')) {
+            return $this->roles->contains(fn (Role $r) => in_array($r->slug, $roles, true));
+        }
+
+        return $this->roles()->whereIn('slug', $roles)->exists();
+    }
+
+    /**
+     * Vérifie si l'utilisateur possède une permission spécifique.
+     */
+    public function hasPermission(string $permission): bool
+    {
+        if ($this->hasRole('admin')) {
+            return true;
+        }
+
+        return in_array($permission, $this->permissionSlugs(), true);
+    }
 }

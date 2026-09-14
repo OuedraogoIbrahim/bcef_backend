@@ -30,8 +30,11 @@ class UserController extends Controller
         $query = User::with(['roles', 'company'])
             ->withCount('listings');
 
-        // Filtre par rôle
-        if ($request->filled('role')) {
+        // Filtre par rôle (slug unique ou tableau de slugs via roles[])
+        if ($request->filled('roles')) {
+            $slugs = (array) $request->input('roles');
+            $query->whereHas('roles', fn ($q) => $q->whereIn('slug', $slugs));
+        } elseif ($request->filled('role')) {
             $query->whereHas('roles', fn ($q) => $q->where('slug', $request->role));
         }
 
@@ -149,10 +152,23 @@ class UserController extends Controller
     /**
      * Activer ou désactiver un compte utilisateur.
      *
+     * La désactivation prend effet à la requête suivante du compte visé
+     * (middleware EnsureAccountIsActive), y compris s'il est déjà connecté.
+     * Ses tokens restent en place : une réactivation rend donc sa session
+     * immédiatement utilisable.
+     *
      * PATCH /v1/admin/users/{user}/toggle-active
      */
-    public function toggleActive(User $user): JsonResponse
+    public function toggleActive(Request $request, User $user): JsonResponse
     {
+        // Se désactiver soi-même reviendrait à se verrouiller hors du back-office
+        // dès la requête suivante.
+        if ($user->is_active && $request->user()->is($user)) {
+            return response()->json([
+                'message' => 'Vous ne pouvez pas désactiver votre propre compte.',
+            ], 422);
+        }
+
         $previousState = $user->is_active;
         $user->update(['is_active' => ! $previousState]);
 

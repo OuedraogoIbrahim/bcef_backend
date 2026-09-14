@@ -4,11 +4,14 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
+use App\Models\Listing;
 use App\Models\Payment;
 use App\Models\Setting;
+use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\ValidationException;
 
 /**
  * PaymentController — Gestion des paiements
@@ -84,16 +87,47 @@ class PaymentController extends Controller
      */
     public function store(Request $request): JsonResponse
     {
-        $data = $request->validate([
-            'user_id' => ['required', 'exists:users,id'],
-            'listing_id' => ['nullable', 'exists:listings,id'],
+        $type = $request->input('type');
+
+        $rules = [
             'type' => ['required', 'in:provider_publication_fee,client_lifetime_access'],
             'amount' => ['required', 'numeric', 'min:1'],
             'currency' => ['nullable', 'string', 'size:3'],
             'payment_method' => ['required', 'string'],
             'transaction_reference' => ['nullable', 'string', 'unique:payments,transaction_reference'],
             'admin_notes' => ['nullable', 'string'],
-        ]);
+        ];
+
+        if ($type === 'client_lifetime_access') {
+            $rules['user_id'] = ['required', 'exists:users,id'];
+            $rules['listing_id'] = ['nullable'];
+        } elseif ($type === 'provider_publication_fee') {
+            $rules['listing_id'] = ['required', 'exists:listings,id'];
+            $rules['user_id'] = ['nullable', 'exists:users,id'];
+        } else {
+            $rules['user_id'] = ['required', 'exists:users,id'];
+            $rules['listing_id'] = ['nullable', 'exists:listings,id'];
+        }
+
+        $data = $request->validate($rules);
+
+        if ($data['type'] === 'client_lifetime_access') {
+            $user = User::findOrFail($data['user_id']);
+            if ($user->has_lifetime_access) {
+                throw ValidationException::withMessages([
+                    'user_id' => ["Ce client dispose déjà d'un accès à vie actif."],
+                ]);
+            }
+            $data['listing_id'] = null;
+        } elseif ($data['type'] === 'provider_publication_fee') {
+            $listing = Listing::findOrFail($data['listing_id']);
+            if ($listing->status === 'published') {
+                throw ValidationException::withMessages([
+                    'listing_id' => ["Cette annonce est déjà publiée."],
+                ]);
+            }
+            $data['user_id'] = $listing->user_id;
+        }
 
         $payment = Payment::create([
             ...$data,
@@ -161,6 +195,18 @@ class PaymentController extends Controller
             return response()->json(['message' => 'Ce paiement est déjà confirmé.'], 422);
         }
 
+        if ($payment->type === 'client_lifetime_access') {
+            if ($payment->user && $payment->user->has_lifetime_access) {
+                return response()->json(['message' => "Ce client dispose déjà d'un accès à vie actif."], 422);
+            }
+        }
+
+        if ($payment->type === 'provider_publication_fee') {
+            if ($payment->listing && $payment->listing->status === 'published') {
+                return response()->json(['message' => "Cette annonce est déjà publiée."], 422);
+            }
+        }
+
         $payment->update([
             'status' => 'completed',
             'paid_at' => now(),
@@ -193,6 +239,47 @@ class PaymentController extends Controller
         return response()->json([
             'message' => 'Paiement confirmé et activation effectuée avec succès.',
             'data' => $payment->fresh('user', 'listing'),
+        ]);
+    }
+
+    /**
+     * Annuler un paiement en attente.
+     *
+     * PATCH /v1/admin/payments/{payment}/cancel
+     */
+    public function cancel(Request $request, Payment $payment): JsonResponse
+    {
+        if ($payment->status === 'completed') {
+            return response()->json(['message' => 'Un paiement déjà confirmé ne peut pas être annulé.'], 422);
+        }
+
+        if ($payment->status === 'cancelled') {
+            return response()->json(['message' => 'Ce paiement est déjà annulé.'], 422);
+        }
+
+        $request->validate([
+            'reason' => ['nullable', 'string', 'max:500'],
+        ]);
+
+        $notes = $request->input('reason');
+        $updatedNotes = $notes
+            ? ($payment->admin_notes ? "{$payment->admin_notes}\n[Annulation] {$notes}" : "[Annulation] {$notes}")
+            : $payment->admin_notes;
+
+        $payment->update([
+            'status'      => 'cancelled',
+            'admin_notes' => $updatedNotes,
+        ]);
+
+        AuditLog::record(
+            'payment.cancelled',
+            "Paiement #{$payment->id} de {$payment->amount} XOF pour {$payment->user->first_name} {$payment->user->last_name} annulé par l'administrateur.",
+            $payment
+        );
+
+        return response()->json([
+            'message' => 'Paiement annulé avec succès.',
+            'data'    => $payment->fresh('user', 'listing'),
         ]);
     }
 }

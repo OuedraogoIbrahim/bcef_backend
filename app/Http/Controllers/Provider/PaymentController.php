@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
 use App\Models\Payment;
 use App\Models\Setting;
+use App\Services\PaymentService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -92,37 +93,22 @@ class PaymentController extends Controller
             ], 422);
         }
 
-        $amount             = $listing->publication_fee ?? 0;
-        $gatewayActive      = Setting::get('payment_gateway_active') === 'true';
+        $amount        = (float) ($listing->publication_fee ?? 0);
+        $gatewayActive = PaymentService::isGatewayActive();
 
         if ($gatewayActive) {
-            // -------------------------------------------------------
-            // MODE AUTOMATIQUE : Intégration Orange Money (simulation)
-            // En production : appel à l'API Orange Money ici
-            // -------------------------------------------------------
-            $payment = Payment::create([
-                'user_id'               => $user->id,
-                'listing_id'            => $listing->id,
-                'type'                  => 'provider_publication_fee',
-                'amount'                => $amount,
-                'currency'              => 'XOF',
-                'payment_method'        => 'orange_money',
-                'status'                => 'pending',
-                'is_manual'             => false,
-                'transaction_reference' => 'OM-' . strtoupper(uniqid()),
-            ]);
-
-            AuditLog::record(
-                'payment.initiated_gateway',
-                "Fournisseur {$user->first_name} {$user->last_name} a initié un paiement Orange Money de {$amount} XOF pour l'annonce '{$listing->title}'.",
-                $payment
-            );
-
             return response()->json([
-                'message'     => 'Paiement Orange Money initié.',
-                'mode'        => 'gateway',
-                'payment_url' => "https://api.orange.com/orange-money-webpay/bf/v1/webpayment?token={$payment->transaction_reference}",
-                'data'        => $payment,
+                'message'    => 'Paiement sécurisé par Orange Money.',
+                'mode'       => 'gateway',
+                'amount'     => $amount,
+                'currency'   => 'XOF',
+                'method'     => 'Orange Money',
+                'user_phone' => $user->phone ?? '',
+                'listing'    => [
+                    'id'    => $listing->id,
+                    'title' => $listing->title,
+                    'fee'   => $amount,
+                ],
             ]);
         }
 
@@ -130,26 +116,87 @@ class PaymentController extends Controller
         // MODE MANUEL : Instructions de paiement par virement/dépôt
         // L'admin enregistre le paiement et l'active ensuite
         // -------------------------------------------------------
-        $orangeNumber   = Setting::get('manual_payment_orange_number') ?? 'Non configuré';
-        $accountName    = Setting::get('manual_payment_account_name') ?? 'BCEF / Seatle Expertise';
+        $orangeNumber = Setting::get('manual_payment_orange_number')
+            ?: Setting::get('payment_orange_merchant_number')
+            ?: 'Non configuré';
+        $accountName  = Setting::get('manual_payment_account_name')
+            ?: 'Non configuré';
 
         return response()->json([
             'message' => 'Le paiement en ligne n\'est pas encore disponible. Veuillez effectuer un paiement manuel.',
             'mode'    => 'manual',
             'instructions' => [
-                'amount'         => $amount,
-                'currency'       => 'XOF',
-                'method'         => 'Orange Money',
-                'orange_number'  => $orangeNumber,
-                'account_name'   => $accountName,
-                'reference'      => "BCEF-PUB-{$listing->id}-{$user->id}",
-                'note'           => 'Après paiement, contactez l\'administration avec votre reçu. Référence : BCEF-PUB-' . $listing->id . '-' . $user->id,
+                'amount'        => $amount,
+                'currency'      => 'XOF',
+                'method'        => 'Orange Money',
+                'orange_number' => $orangeNumber,
+                'account_name'  => $accountName,
+                'note'          => 'Après paiement, contactez notre service client avec votre reçu pour validation de votre annonce.',
             ],
             'listing' => [
                 'id'    => $listing->id,
                 'title' => $listing->title,
                 'fee'   => $amount,
             ],
+        ]);
+    }
+
+    /**
+     * Valider le paiement automatique direct par Orange Money (numéro + OTP).
+     *
+     * POST /v1/provider/payments/gateway-pay
+     * Body: { "listing_id": 1, "phone": "70000000", "otp": "123456" }
+     */
+    public function gatewayPay(Request $request, PaymentService $paymentService): JsonResponse
+    {
+        $request->validate([
+            'listing_id' => ['required', 'exists:listings,id'],
+            'phone'      => ['required', 'string', 'min:8'],
+            'otp'        => ['required', 'string', 'min:4'],
+        ]);
+
+        $user    = $request->user();
+        $listing = $user->listings()->findOrFail($request->listing_id);
+
+        if ($listing->status !== 'awaiting_payment') {
+            return response()->json([
+                'message' => 'Cette annonce n\'est pas en attente de paiement.',
+                'status'  => $listing->status,
+            ], 422);
+        }
+
+        $existingPayment = Payment::where('listing_id', $listing->id)
+            ->where('status', 'completed')
+            ->first();
+
+        if ($existingPayment) {
+            return response()->json([
+                'message' => 'Cette annonce a déjà été payée.',
+                'data'    => $existingPayment,
+            ], 422);
+        }
+
+        $amount = (float) ($listing->publication_fee ?? 0);
+
+        $result = $paymentService->payWithOrangeMoney(
+            user: $user,
+            amount: $amount,
+            phone: $request->phone,
+            otp: $request->otp,
+            type: 'provider_publication_fee',
+            listing: $listing
+        );
+
+        if (!$result['success']) {
+            return response()->json([
+                'message' => $result['message'],
+            ], 422);
+        }
+
+        return response()->json([
+            'message' => 'Paiement Orange Money validé avec succès ! Votre annonce est maintenant publiée.',
+            'data'    => $result['payment'],
+            'listing' => $listing->fresh(),
         ]);
     }
 }

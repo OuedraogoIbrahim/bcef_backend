@@ -40,27 +40,16 @@ class PermissionController extends Controller
     /** PUT /v1/admin/permissions/{permission} */
     public function update(Request $request, Permission $permission): JsonResponse
     {
-        $data = $request->validate([
-            'name' => ['sometimes', 'string', 'max:150'],
-            'slug' => ['sometimes', 'string', 'max:100', 'unique:permissions,slug,' . $permission->id],
-        ]);
-
-        $permission->update($data);
-
-        AuditLog::record('permission.updated', "Permission '{$permission->slug}' modifiée.", $permission);
-
         return response()->json([
-            'message' => 'Permission modifiée avec succès.',
-            'data' => $permission->fresh(),
-        ]);
+            'message' => 'Les permissions système ne peuvent pas être modifiées.',
+        ], 422);
     }
 
     /** DELETE /v1/admin/permissions/{permission} */
     public function destroy(Permission $permission): JsonResponse
     {
-        AuditLog::record('permission.deleted', "Permission '{$permission->slug}' supprimée.", $permission);
-        $permission->delete();
-
-        return response()->json(['message' => 'Permission supprimée avec succès.']);
+        return response()->json([
+            'message' => 'Les permissions système ne peuvent pas être supprimées.',
+        ], 422);
     }
 }

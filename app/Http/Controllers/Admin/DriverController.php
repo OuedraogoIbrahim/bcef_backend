@@ -16,9 +16,19 @@ class DriverController extends Controller
     /** GET /v1/admin/drivers */
     public function index(Request $request): JsonResponse
     {
+        // Inclure les chauffeurs supprimés (soft-deleted)
+        $onlyDeleted = $request->boolean('only_deleted');
+        $withDeleted = $request->boolean('with_deleted') || $onlyDeleted;
+
         $query = Driver::withCount('assignments');
 
-        if ($request->filled('status')) {
+        if ($onlyDeleted) {
+            $query->onlyTrashed();
+        } elseif ($withDeleted) {
+            $query->withTrashed();
+        }
+
+        if ($request->filled('status') && !$onlyDeleted) {
             $query->where('status', $request->status);
         }
 
@@ -27,7 +37,19 @@ class DriverController extends Controller
             $query->whereJsonContains('license_types', $request->license_type);
         }
 
-        return response()->json(['data' => $query->orderBy('last_name')->get()]);
+        // Recherche par nom ou téléphone
+        if ($request->filled('search')) {
+            $search = $request->search;
+            $query->where(function ($q) use ($search) {
+                $q->where('first_name', 'like', "%{$search}%")
+                  ->orWhere('last_name', 'like', "%{$search}%")
+                  ->orWhere('phone', 'like', "%{$search}%");
+            });
+        }
+
+        $perPage = $request->per_page ?? 20;
+
+        return response()->json($query->orderBy('last_name')->paginate($perPage));
     }
 
     /** POST /v1/admin/drivers */
@@ -135,9 +157,28 @@ class DriverController extends Controller
     /** DELETE /v1/admin/drivers/{driver} */
     public function destroy(Driver $driver): JsonResponse
     {
-        AuditLog::record('driver.deleted', "Chauffeur {$driver->first_name} {$driver->last_name} supprimé du pool.", $driver);
+        AuditLog::record('driver.deleted', "Chauffeur {$driver->first_name} {$driver->last_name} désactivé du pool.", $driver);
         $driver->delete();
 
-        return response()->json(['message' => 'Chauffeur supprimé avec succès.']);
+        return response()->json(['message' => 'Chauffeur désactivé avec succès.']);
+    }
+
+    /**
+     * Restaurer un chauffeur soft-deleted.
+     *
+     * POST /v1/admin/drivers/{driver}/restore
+     */
+    public function restore(int $id): JsonResponse
+    {
+        $driver = Driver::withTrashed()->findOrFail($id);
+
+        $driver->restore();
+
+        AuditLog::record('driver.restored', "Chauffeur {$driver->first_name} {$driver->last_name} réactivé.", $driver);
+
+        return response()->json([
+            'message' => 'Chauffeur réactivé avec succès.',
+            'data'    => $driver->fresh(),
+        ]);
     }
 }

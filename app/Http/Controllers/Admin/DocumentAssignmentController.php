@@ -123,7 +123,8 @@ class DocumentAssignmentController extends Controller
 
     /**
      * Rejeter la réponse soumise par un fournisseur (motif obligatoire).
-     * L'assignation repasse à "sent" pour permettre une nouvelle soumission.
+     * L'assignation passe à "rejected" : le fournisseur voit le motif et peut
+     * déposer une nouvelle réponse, qui la ramènera à "submitted".
      *
      * PATCH /v1/admin/assignments/{assignment}/reject
      */
@@ -139,7 +140,8 @@ class DocumentAssignmentController extends Controller
             'rejection_reason' => ['required', 'string', 'min:10'],
         ]);
 
-        // Repasse à "sent" pour permettre une nouvelle soumission de la part du fournisseur
+        // "rejected" rend la main au fournisseur : le motif s'affiche sur sa
+        // fiche et il peut déposer une nouvelle réponse.
         $assignment->update([
             'status' => 'rejected',
             'reviewed_by' => auth()->id(),

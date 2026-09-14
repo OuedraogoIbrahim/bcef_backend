@@ -66,9 +66,13 @@ Route::middleware(['auth:sanctum', 'role:admin'])->group(function () {
     // ----------------------------------------------------------
     // SECTION 3 : PARAMÈTRES SYSTÈME
     // ----------------------------------------------------------
-    Route::prefix('settings')->name('settings.')->group(function () {
+    Route::prefix('settings')->name('settings.')->middleware('permission:manage_settings')->group(function () {
         // Liste de tous les paramètres système
         Route::get('/', [SettingController::class, 'index'])->name('index');
+        // Upload du logo officiel de la plateforme
+        Route::post('logo', [SettingController::class, 'uploadLogo'])->name('upload-logo');
+        // Suppression du logo officiel
+        Route::delete('logo', [SettingController::class, 'deleteLogo'])->name('delete-logo');
         // Mise à jour d'un paramètre par sa clé unique
         Route::put('{key}', [SettingController::class, 'update'])->name('update');
     });
@@ -77,7 +81,7 @@ Route::middleware(['auth:sanctum', 'role:admin'])->group(function () {
     // SECTION 4 : RBAC — RÔLES & PERMISSIONS
     // ----------------------------------------------------------
     // Gestion des Rôles
-    Route::prefix('roles')->name('roles.')->group(function () {
+    Route::prefix('roles')->name('roles.')->middleware('permission:manage_roles')->group(function () {
         Route::get('/', [RoleController::class, 'index'])->name('index');
         Route::post('/', [RoleController::class, 'store'])->name('store');
         Route::get('{role}', [RoleController::class, 'show'])->name('show');
@@ -88,7 +92,7 @@ Route::middleware(['auth:sanctum', 'role:admin'])->group(function () {
     });
 
     // Gestion des Permissions
-    Route::prefix('permissions')->name('permissions.')->group(function () {
+    Route::prefix('permissions')->name('permissions.')->middleware('permission:manage_roles')->group(function () {
         Route::get('/', [PermissionController::class, 'index'])->name('index');
         Route::post('/', [PermissionController::class, 'store'])->name('store');
         Route::put('{permission}', [PermissionController::class, 'update'])->name('update');
@@ -98,7 +102,7 @@ Route::middleware(['auth:sanctum', 'role:admin'])->group(function () {
     // ----------------------------------------------------------
     // SECTION 5 : GESTION DES UTILISATEURS
     // ----------------------------------------------------------
-    Route::prefix('users')->name('users.')->group(function () {
+    Route::prefix('users')->name('users.')->middleware('permission:manage_users')->group(function () {
         // Liste avec filtres (rôle, statut, recherche)
         Route::get('/', [UserController::class, 'index'])->name('index');
         // Création d'un compte fournisseur ou client par l'admin
@@ -130,7 +134,7 @@ Route::middleware(['auth:sanctum', 'role:admin'])->group(function () {
     // ----------------------------------------------------------
     // SECTION 6 : KYC — PIÈCES D'IDENTITÉ FOURNISSEURS
     // ----------------------------------------------------------
-    Route::prefix('kyc')->name('kyc.')->group(function () {
+    Route::prefix('kyc')->name('kyc.')->middleware('permission:verify_identity')->group(function () {
         // Liste de toutes les demandes KYC (filtre : pending, approved, rejected)
         Route::get('/', [IdentityDocumentController::class, 'index'])->name('index');
         // Détail d'une pièce d'identité avec les fichiers
@@ -144,7 +148,7 @@ Route::middleware(['auth:sanctum', 'role:admin'])->group(function () {
     // ----------------------------------------------------------
     // SECTION 7 : CATÉGORIES DU CATALOGUE
     // ----------------------------------------------------------
-    Route::prefix('categories')->name('categories.')->group(function () {
+    Route::prefix('categories')->name('categories.')->middleware('permission:manage_categories')->group(function () {
         Route::get('/', [CategoryController::class, 'index'])->name('index');
         Route::post('/', [CategoryController::class, 'store'])->name('store');
         Route::get('{category}', [CategoryController::class, 'show'])->name('show');
@@ -157,7 +161,7 @@ Route::middleware(['auth:sanctum', 'role:admin'])->group(function () {
     // ----------------------------------------------------------
     // SECTION 8 : GRILLE TARIFAIRE DES PUBLICATIONS
     // ----------------------------------------------------------
-    Route::prefix('publication-rates')->name('publication-rates.')->group(function () {
+    Route::prefix('publication-rates')->name('publication-rates.')->middleware('permission:manage_publication_rates')->group(function () {
         Route::get('/', [PublicationRateController::class, 'index'])->name('index');
         Route::put('{rate}', [PublicationRateController::class, 'update'])->name('update');
     });
@@ -165,7 +169,7 @@ Route::middleware(['auth:sanctum', 'role:admin'])->group(function () {
     // ----------------------------------------------------------
     // SECTION 9 : PARTENAIRES LOCATEURS (usage interne)
     // ----------------------------------------------------------
-    Route::prefix('rental-partners')->name('rental-partners.')->group(function () {
+    Route::prefix('rental-partners')->name('rental-partners.')->middleware('permission:manage_rental_partners')->group(function () {
         Route::get('/', [RentalPartnerController::class, 'index'])->name('index');
         Route::post('/', [RentalPartnerController::class, 'store'])->name('store');
         Route::get('{partner}', [RentalPartnerController::class, 'show'])->name('show');
@@ -177,7 +181,7 @@ Route::middleware(['auth:sanctum', 'role:admin'])->group(function () {
     // ----------------------------------------------------------
     // SECTION 10 : POOL DE CHAUFFEURS
     // ----------------------------------------------------------
-    Route::prefix('drivers')->name('drivers.')->group(function () {
+    Route::prefix('drivers')->name('drivers.')->middleware('permission:manage_drivers')->group(function () {
         // Liste des chauffeurs (filtre : statut, type de permis)
         Route::get('/', [DriverController::class, 'index'])->name('index');
         Route::post('/', [DriverController::class, 'store'])->name('store');
@@ -186,10 +190,11 @@ Route::middleware(['auth:sanctum', 'role:admin'])->group(function () {
         // Changer le statut : available, on_mission, inactive
         Route::patch('{driver}/status', [DriverController::class, 'updateStatus'])->name('update-status');
         Route::delete('{driver}', [DriverController::class, 'destroy'])->name('destroy');
+        Route::post('{driver}/restore', [DriverController::class, 'restore'])->name('restore');
     });
 
     // Affectations des chauffeurs
-    Route::prefix('driver-assignments')->name('driver-assignments.')->group(function () {
+    Route::prefix('driver-assignments')->name('driver-assignments.')->middleware('permission:assign_drivers')->group(function () {
         Route::get('/', [DriverAssignmentController::class, 'index'])->name('index');
         Route::post('/', [DriverAssignmentController::class, 'store'])->name('store');
         Route::get('{assignment}', [DriverAssignmentController::class, 'show'])->name('show');
@@ -201,7 +206,7 @@ Route::middleware(['auth:sanctum', 'role:admin'])->group(function () {
     // ----------------------------------------------------------
     // SECTION 11 : ANNONCES (LISTINGS)
     // ----------------------------------------------------------
-    Route::prefix('listings')->name('listings.')->group(function () {
+    Route::prefix('listings')->name('listings.')->middleware('permission:validate_listings,publish_rental')->group(function () {
         // Liste avec filtres (statut, catégorie, fournisseur)
         Route::get('/', [ListingController::class, 'index'])->name('index');
         // Créer une annonce de location (admin uniquement)
@@ -230,7 +235,7 @@ Route::middleware(['auth:sanctum', 'role:admin'])->group(function () {
     // ----------------------------------------------------------
     // SECTION 12 : PAIEMENTS
     // ----------------------------------------------------------
-    Route::prefix('payments')->name('payments.')->group(function () {
+    Route::prefix('payments')->name('payments.')->middleware('permission:manage_payments')->group(function () {
         // Liste avec filtres (type, statut, user, période)
         Route::get('/', [PaymentController::class, 'index'])->name('index');
         Route::get('{payment}', [PaymentController::class, 'show'])->name('show');
@@ -240,12 +245,14 @@ Route::middleware(['auth:sanctum', 'role:admin'])->group(function () {
         Route::post('{payment}/proof', [PaymentController::class, 'uploadProof'])->name('upload-proof');
         // Confirmer le paiement manuel → active le client ou publie l'annonce
         Route::patch('{payment}/confirm', [PaymentController::class, 'confirm'])->name('confirm');
+        // Annuler un paiement en attente
+        Route::patch('{payment}/cancel', [PaymentController::class, 'cancel'])->name('cancel');
     });
 
     // ----------------------------------------------------------
     // SECTION 13 : DOCUMENTS ADMINISTRATIFS
     // ----------------------------------------------------------
-    Route::prefix('documents')->name('documents.')->group(function () {
+    Route::prefix('documents')->name('documents.')->middleware('permission:send_documents')->group(function () {
         // Liste de tous les documents créés par l'admin
         Route::get('/', [AdminDocumentController::class, 'index'])->name('index');
         // Créer les métadonnées du document (titre, description, requires_response)
@@ -266,7 +273,7 @@ Route::middleware(['auth:sanctum', 'role:admin'])->group(function () {
     });
 
     // Actions sur les assignations individuelles
-    Route::prefix('assignments')->name('assignments.')->group(function () {
+    Route::prefix('assignments')->name('assignments.')->middleware('permission:send_documents')->group(function () {
         // Approuver la réponse soumise par un fournisseur
         Route::patch('{assignment}/approve', [DocumentAssignmentController::class, 'approve'])->name('approve');
         // Rejeter la réponse avec motif obligatoire
@@ -276,7 +283,7 @@ Route::middleware(['auth:sanctum', 'role:admin'])->group(function () {
     // ----------------------------------------------------------
     // SECTION 14 : JOURNAL D'AUDIT (Lecture seule pour l'Admin Général)
     // ----------------------------------------------------------
-    Route::prefix('audit-logs')->name('audit-logs.')->group(function () {
+    Route::prefix('audit-logs')->name('audit-logs.')->middleware('permission:view_audit_logs')->group(function () {
         // Liste paginée avec filtres (action, user_id, date_from, date_to)
         Route::get('/', [AuditLogController::class, 'index'])->name('index');
         // Détail d'une entrée d'audit

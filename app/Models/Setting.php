@@ -18,6 +18,13 @@ class Setting extends Model
      */
     public function getTypedValueAttribute()
     {
+        if ($this->key === 'logo' && !empty($this->value)) {
+            if (str_starts_with($this->value, 'http://') || str_starts_with($this->value, 'https://')) {
+                return $this->value;
+            }
+            return \Illuminate\Support\Facades\Storage::disk('public')->url($this->value);
+        }
+
         return match ($this->type) {
             'boolean' => filter_var($this->value, FILTER_VALIDATE_BOOLEAN),
             'integer' => (int) $this->value,

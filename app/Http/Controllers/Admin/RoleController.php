@@ -56,6 +56,12 @@ class RoleController extends Controller
     /** PUT /v1/admin/roles/{role} */
     public function update(Request $request, Role $role): JsonResponse
     {
+        if ($role->isSystem()) {
+            return response()->json([
+                'message' => 'Les rôles système ne peuvent pas être modifiés.',
+            ], 422);
+        }
+
         $data = $request->validate([
             'name' => ['sometimes', 'string', 'max:100'],
             'slug' => ['sometimes', 'string', 'max:100', 'unique:roles,slug,' . $role->id],
@@ -75,10 +81,9 @@ class RoleController extends Controller
     /** DELETE /v1/admin/roles/{role} */
     public function destroy(Role $role): JsonResponse
     {
-        // Empêcher la suppression du rôle admin
-        if ($role->slug === 'admin') {
+        if ($role->isSystem()) {
             return response()->json([
-                'message' => 'Le rôle administrateur ne peut pas être supprimé.',
+                'message' => 'Les rôles système ne peuvent pas être supprimés.',
             ], 422);
         }
 
@@ -96,6 +101,12 @@ class RoleController extends Controller
      */
     public function syncPermissions(Request $request, Role $role): JsonResponse
     {
+        if ($role->isSystem()) {
+            return response()->json([
+                'message' => 'Les permissions des rôles système ne peuvent pas être modifiées.',
+            ], 422);
+        }
+
         $request->validate([
             'permission_ids' => ['required', 'array'],
             'permission_ids.*' => ['exists:permissions,id'],

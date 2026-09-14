@@ -16,7 +16,7 @@ return new class extends Migration
             $table->foreignId('user_id')->constrained('users')->cascadeOnDelete();
             $table->enum('document_type', ['cnib', 'passport']);
             $table->string('document_number')->nullable();
-            $table->string('front_file_path');
+            $table->string('front_file_path')->nullable();
             $table->string('back_file_path')->nullable();
             $table->enum('status', ['pending', 'approved', 'rejected'])->default('pending');
             $table->text('rejection_reason')->nullable();

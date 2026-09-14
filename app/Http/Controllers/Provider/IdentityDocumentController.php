@@ -109,29 +109,38 @@ class IdentityDocumentController extends Controller
 
         $request->validate([
             'file' => ['required', 'file', 'mimes:jpg,jpeg,png,webp,pdf', 'max:5120'],
+            'side' => ['nullable', 'string', 'in:front,back'],
         ]);
 
+        $side = $request->input('side', 'front');
+        $column = $side === 'back' ? 'back_file_path' : 'front_file_path';
+
         // Supprimer l'ancien fichier si présent
-        if ($document->file_path) {
-            Storage::disk('public')->delete($document->file_path);
+        if ($document->$column) {
+            Storage::disk('public')->delete($document->$column);
         }
 
         $path = $request->file('file')->store("kyc/{$user->id}", 'public');
 
         $document->update([
-            'file_path' => $path,
-            'status'    => 'pending', // Repasser en pending après re-soumission
+            $column  => $path,
+            'status' => 'pending',
         ]);
 
+        $label = $side === 'back' ? 'le verso' : 'le recto';
         AuditLog::record(
             'kyc.file_uploaded',
-            "Fournisseur {$user->first_name} {$user->last_name} a uploadé sa pièce d'identité.",
+            "Fournisseur {$user->first_name} {$user->last_name} a uploadé {$label} de sa pièce d'identité.",
             $document
         );
 
         return response()->json([
             'message' => 'Document uploadé avec succès. L\'administrateur va procéder à la vérification.',
-            'data'    => ['file_uploaded' => true, 'status' => 'pending'],
+            'data'    => [
+                'file_uploaded' => true,
+                'side'          => $side,
+                'status'        => 'pending',
+            ],
         ]);
     }
 }

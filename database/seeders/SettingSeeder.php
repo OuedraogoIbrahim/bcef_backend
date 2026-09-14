@@ -21,6 +21,18 @@ class SettingSeeder extends Seeder
                 'type' => 'boolean',
             ],
             [
+                'key' => 'manual_payment_orange_number',
+                'value' => '07000000',
+                'description' => 'Numéro marchand Orange Money pour la réception des paiements manuels',
+                'type' => 'string',
+            ],
+            [
+                'key' => 'manual_payment_account_name',
+                'value' => 'BCEF',
+                'description' => 'Nom du compte bénéficiaire Orange Money pour les paiements manuels',
+                'type' => 'string',
+            ],
+            [
                 'key' => 'payment_orange_merchant_number',
                 'value' => '07000000',
                 'description' => 'Numéro marchand Orange Money de BCEF pour la réception des paiements manuels',
@@ -46,14 +58,14 @@ class SettingSeeder extends Seeder
             ],
             [
                 'key' => 'platform_name',
-                'value' => 'BCEF / Seatle Expertise',
+                'value' => 'BCEF',
                 'description' => 'Nom officiel de la plateforme',
                 'type' => 'string',
             ],
             [
                 'key' => 'logo',
                 'value' => '',
-                'description' => "Logo officiel de l'entreprise (URL ou chemin d'accès)",
+                'description' => "Logo officiel de l'entreprise (téléversement d'image)",
                 'type' => 'string',
             ],
             [

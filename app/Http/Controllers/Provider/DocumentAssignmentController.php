@@ -75,9 +75,8 @@ class DocumentAssignmentController extends Controller
     {
         $this->authorizeOwnership($request, $assignment);
 
-        // Vérifier que le document n'est pas déjà approuvé
-        if ($assignment->status === 'approved') {
-            return response()->json(['message' => 'Ce document a déjà été approuvé.'], 422);
+        if ($refusal = $this->refuseIfClosed($assignment)) {
+            return $refusal;
         }
 
         $request->validate([
@@ -88,6 +87,9 @@ class DocumentAssignmentController extends Controller
             'response_notes' => $request->response_notes,
             'status'         => 'submitted',
             'responded_at'   => now(),
+            // Nouvelle soumission : le motif du rejet précédent ne décrit plus
+            // ce que l'administration a sous les yeux.
+            'rejection_reason' => null,
         ]);
 
         AuditLog::record(
@@ -111,8 +113,8 @@ class DocumentAssignmentController extends Controller
     {
         $this->authorizeOwnership($request, $assignment);
 
-        if ($assignment->status === 'approved') {
-            return response()->json(['message' => 'Ce document a déjà été approuvé.'], 422);
+        if ($refusal = $this->refuseIfClosed($assignment)) {
+            return $refusal;
         }
 
         $request->validate([
@@ -131,6 +133,7 @@ class DocumentAssignmentController extends Controller
             'response_file_path' => $path,
             'status'             => 'submitted',
             'responded_at'       => now(),
+            'rejection_reason'   => null,
         ]);
 
         AuditLog::record(
@@ -143,6 +146,34 @@ class DocumentAssignmentController extends Controller
             'message'  => 'Fichier justificatif uploadé et réponse soumise pour examen.',
             'data'     => ['response_file_url' => Storage::url($path), 'status' => 'submitted'],
         ]);
+    }
+
+    /**
+     * Refuse-t-on de recevoir une réponse sur cette assignation ?
+     *
+     * Renvoie la réponse d'erreur à retourner, ou `null` si le dépôt est permis.
+     * Deux cas ferment la porte :
+     *
+     * - le document ne demande aucune réponse : l'accepter ferait basculer
+     *   l'assignation en `submitted` et l'inscrirait dans la file d'examen de
+     *   l'administration, pour une pièce purement informative ;
+     * - la réponse est déjà approuvée : l'examen est clos.
+     *
+     * Un rejet, lui, laisse volontairement la main au fournisseur.
+     */
+    private function refuseIfClosed(DocumentAssignment $assignment): ?JsonResponse
+    {
+        if ($assignment->document?->requires_response === false) {
+            return response()->json([
+                'message' => 'Ce document est transmis à titre informatif : aucune réponse n\'est attendue.',
+            ], 422);
+        }
+
+        if ($assignment->status === 'approved') {
+            return response()->json(['message' => 'Ce document a déjà été approuvé.'], 422);
+        }
+
+        return null;
     }
 
     /**

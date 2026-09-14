@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
 use App\Models\Role;
 use App\Models\User;
+use App\Support\ApiErrorCode;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
@@ -48,7 +49,7 @@ class AuthController extends Controller
             'email'            => $data['email'],
             'phone'            => $data['phone'],
             'password'         => Hash::make($data['password']),
-            'is_active'        => true,
+            'is_active'        => false,
             'has_lifetime_access' => false,
         ]);
 
@@ -90,20 +91,29 @@ class AuthController extends Controller
         ]);
 
         if (! auth()->attempt($request->only('email', 'password'))) {
-            return response()->json(['message' => 'Identifiants incorrects.'], 401);
+            return response()->json([
+                'message' => 'Identifiants incorrects.',
+                'code'    => ApiErrorCode::INVALID_CREDENTIALS,
+            ], 401);
         }
 
         $user = auth()->user();
 
         if (! $user->is_active) {
             auth()->logout();
-            return response()->json(['message' => 'Votre compte est désactivé. Contactez l\'administrateur.'], 403);
+            return response()->json([
+                'message' => ApiErrorCode::ACCOUNT_DEACTIVATED_MESSAGE,
+                'code'    => ApiErrorCode::ACCOUNT_DEACTIVATED,
+            ], 403);
         }
 
         // Vérifier que c'est bien un client
         if (! $user->roles()->where('slug', 'client')->exists()) {
             auth()->logout();
-            return response()->json(['message' => 'Cet espace est réservé aux clients.'], 403);
+            return response()->json([
+                'message' => 'Cet espace est réservé aux clients.',
+                'code'    => ApiErrorCode::WRONG_SPACE,
+            ], 403);
         }
 
         $user->tokens()->where('name', 'client-token')->delete();
@@ -167,9 +177,22 @@ class AuthController extends Controller
      */
     public function changePassword(Request $request): JsonResponse
     {
+        // Tolérer à la fois 'new_password' et 'password' envoyés par le client
+        $newPassword = $request->input('new_password') ?? $request->input('password');
+        $confirmation = $request->input('new_password_confirmation') ?? $request->input('password_confirmation');
+
+        $request->merge([
+            'new_password'              => $newPassword,
+            'new_password_confirmation' => $confirmation,
+        ]);
+
         $request->validate([
             'current_password' => ['required', 'string'],
             'new_password'     => ['required', 'confirmed', Password::min(8)->letters()->numbers()],
+        ], [
+            'current_password.required' => 'Le mot de passe actuel est obligatoire.',
+            'new_password.required'     => 'Le nouveau mot de passe est obligatoire.',
+            'new_password.confirmed'    => 'La confirmation du mot de passe ne correspond pas.',
         ]);
 
         $user = $request->user();
