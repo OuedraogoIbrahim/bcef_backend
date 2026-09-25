@@ -28,6 +28,9 @@ final class ApiErrorCode
     /** Le compte est actif mais son rôle ne couvre pas la route demandée. */
     public const FORBIDDEN_ROLE = 'FORBIDDEN_ROLE';
 
+    /** Le compte client doit régler son accès à vie pour accéder au catalogue et aux annonces. */
+    public const LIFETIME_ACCESS_REQUIRED = 'LIFETIME_ACCESS_REQUIRED';
+
     /** Message unique présenté partout pour un compte désactivé. */
     public const ACCOUNT_DEACTIVATED_MESSAGE = "Votre compte a été désactivé. Contactez l'administrateur BCEF pour le réactiver.";
 }

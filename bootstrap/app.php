@@ -43,9 +43,10 @@ return Application::configure(basePath: dirname(__DIR__))
 
         // Alias des middlewares utilisables dans les routes
         $middleware->alias([
-            'role'       => \App\Http\Middleware\CheckRole::class,
-            'permission' => \App\Http\Middleware\CheckPermission::class,
-            'active'     => \App\Http\Middleware\EnsureAccountIsActive::class,
+            'role'            => \App\Http\Middleware\CheckRole::class,
+            'permission'      => \App\Http\Middleware\CheckPermission::class,
+            'active'          => \App\Http\Middleware\EnsureAccountIsActive::class,
+            'lifetime_access' => \App\Http\Middleware\EnsureHasLifetimeAccess::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

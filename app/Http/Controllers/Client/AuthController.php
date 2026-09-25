@@ -49,7 +49,7 @@ class AuthController extends Controller
             'email'            => $data['email'],
             'phone'            => $data['phone'],
             'password'         => Hash::make($data['password']),
-            'is_active'        => false,
+            'is_active'        => true,
             'has_lifetime_access' => false,
         ]);
 
@@ -163,6 +163,7 @@ class AuthController extends Controller
                 'last_name'           => $user->last_name,
                 'email'               => $user->email,
                 'phone'               => $user->phone,
+                'is_active'           => (bool) $user->is_active,
                 'has_lifetime_access' => $user->has_lifetime_access,
                 'is_identity_verified'=> $user->is_identity_verified,
                 'payments_count'      => $user->payments_count,

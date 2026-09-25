@@ -121,6 +121,7 @@ class PaymentService
             );
         } elseif ($type === 'client_lifetime_access') {
             $user->update([
+                'is_active'           => true,
                 'has_lifetime_access' => true,
             ]);
 

@@ -38,14 +38,11 @@ Route::prefix('auth')->name('auth.')->group(function () {
 Route::get('settings', [\App\Http\Controllers\Client\SettingController::class, 'index'])->name('settings.index');
 
 // ============================================================
-// SECTION 2 : CATALOGUE & CHAUFFEURS — réservé aux comptes authentifiés
+// SECTION 2 : CATALOGUE & CHAUFFEURS — réservé aux comptes autorisés
 // ============================================================
-// Aucune consultation anonyme : il faut un compte pour parcourir les annonces.
-// Ouvert aux trois espaces (un fournisseur ou un administrateur connecté peut
-// naviguer dans le catalogue) — d'où l'absence de contrainte de rôle ici. Le
-// masquage des coordonnées reste piloté par `has_lifetime_access` dans les
-// contrôleurs.
-Route::middleware('auth:sanctum')->group(function () {
+// Les clients doivent avoir réglé leur accès à vie pour consulter les annonces et chauffeurs.
+// Les administrateurs et fournisseurs connectés y ont accès d'office.
+Route::middleware(['auth:sanctum', 'lifetime_access'])->group(function () {
 
     // --- Catalogue ---
     Route::prefix('listings')->name('listings.')->group(function () {

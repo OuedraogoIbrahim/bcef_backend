@@ -214,7 +214,10 @@ class PaymentController extends Controller
 
         // Activation selon le type de paiement
         if ($payment->type === 'client_lifetime_access') {
-            $payment->user->update(['has_lifetime_access' => true]);
+            $payment->user->update([
+                'is_active'           => true,
+                'has_lifetime_access' => true,
+            ]);
 
             AuditLog::record(
                 'payment.confirmed_lifetime_access',
