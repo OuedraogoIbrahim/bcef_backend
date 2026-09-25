@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\Route;
 
 /*
 |--------------------------------------------------------------------------
-| Routes Client — BCEF / Seatle Expertise API
+| Routes Client — BCEF / CTEL  Expertise API
 |--------------------------------------------------------------------------
 | Préfixe : /v1/client  (défini dans bootstrap/app.php)
 | Authentification : Laravel Sanctum (auth:sanctum)

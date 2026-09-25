@@ -40,7 +40,7 @@ class SettingSeeder extends Seeder
             ],
             [
                 'key' => 'payment_manual_instructions',
-                'value' => "Veuillez effectuer votre transfert Orange Money vers le numéro marchand 07 00 00 00 (BCEF / Seatle Expertise). Une fois le transfert effectué, veuillez contacter notre service client ou transmettre la capture d'écran du SMS de confirmation pour validation immédiate de votre compte ou de votre publication.",
+                'value' => "Veuillez effectuer votre transfert Orange Money vers le numéro marchand 07 00 00 00 (BCEF / CTEL  Expertise). Une fois le transfert effectué, veuillez contacter notre service client ou transmettre la capture d'écran du SMS de confirmation pour validation immédiate de votre compte ou de votre publication.",
                 'description' => 'Instructions affichées aux clients et fournisseurs pour effectuer un paiement manuel',
                 'type' => 'string',
             ],

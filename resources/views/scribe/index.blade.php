@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <meta content="IE=edge,chrome=1" http-equiv="X-UA-Compatible">
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
-    <title>BCEF / Seatle Expertise — API Documentation</title>
+    <title>BCEF / CTEL  Expertise — API Documentation</title>
 
     <link href="https://fonts.googleapis.com/css?family=Open+Sans&display=swap" rel="stylesheet">
 
@@ -461,7 +461,7 @@
     <div class="dark-box"></div>
     <div class="content">
         <h1 id="introduction">Introduction</h1>
-<p>API REST de la plateforme BCEF (Seatle Expertise). Gestion des fournisseurs (véhicules, électroménager, transport, location), clients, annonces, KYC et paiements.</p>
+<p>API REST de la plateforme BCEF (CTEL  Expertise). Gestion des fournisseurs (véhicules, électroménager, transport, location), clients, annonces, KYC et paiements.</p>
 <aside>
     <strong>Base URL</strong>: <code>http://localhost:8000</code>
 </aside>
@@ -1525,7 +1525,7 @@ content-type: application/json
         {
             &quot;id&quot;: 3,
             &quot;key&quot;: &quot;payment_manual_instructions&quot;,
-            &quot;value&quot;: &quot;Veuillez effectuer votre transfert Orange Money vers le num&eacute;ro marchand 07 00 00 00 (BCEF / Seatle Expertise). Une fois le transfert effectu&eacute;, veuillez contacter notre service client ou transmettre la capture d&#039;&eacute;cran du SMS de confirmation pour validation imm&eacute;diate de votre compte ou de votre publication.&quot;,
+            &quot;value&quot;: &quot;Veuillez effectuer votre transfert Orange Money vers le num&eacute;ro marchand 07 00 00 00 (BCEF / CTEL  Expertise). Une fois le transfert effectu&eacute;, veuillez contacter notre service client ou transmettre la capture d&#039;&eacute;cran du SMS de confirmation pour validation imm&eacute;diate de votre compte ou de votre publication.&quot;,
             &quot;description&quot;: &quot;Instructions affich&eacute;es aux clients et fournisseurs pour effectuer un paiement manuel&quot;,
             &quot;type&quot;: &quot;string&quot;,
             &quot;created_at&quot;: &quot;2026-09-05T22:48:13.000000Z&quot;,
@@ -1543,7 +1543,7 @@ content-type: application/json
         {
             &quot;id&quot;: 6,
             &quot;key&quot;: &quot;platform_name&quot;,
-            &quot;value&quot;: &quot;BCEF / Seatle Expertise&quot;,
+            &quot;value&quot;: &quot;BCEF / CTEL  Expertise&quot;,
             &quot;description&quot;: &quot;Nom officiel de la plateforme&quot;,
             &quot;type&quot;: &quot;string&quot;,
             &quot;created_at&quot;: &quot;2026-09-05T22:48:13.000000Z&quot;,

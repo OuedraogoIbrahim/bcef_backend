@@ -22,7 +22,7 @@ use Illuminate\Support\Facades\Route;
 
 /*
 |--------------------------------------------------------------------------
-| Routes Admin — BCEF / Seatle Expertise API
+| Routes Admin — BCEF / CTEL  Expertise API
 |--------------------------------------------------------------------------
 | Préfixe : /v1/admin  (défini dans bootstrap/app.php)
 | Authentification : Laravel Sanctum (auth:sanctum)

@@ -1,6 +1,6 @@
 # Introduction
 
-API REST de la plateforme BCEF (Seatle Expertise). Gestion des fournisseurs (véhicules, électroménager, transport, location), clients, annonces, KYC et paiements.
+API REST de la plateforme BCEF (CTEL  Expertise). Gestion des fournisseurs (véhicules, électroménager, transport, location), clients, annonces, KYC et paiements.
 
 <aside>
     <strong>Base URL</strong>: <code>http://localhost:8000</code>

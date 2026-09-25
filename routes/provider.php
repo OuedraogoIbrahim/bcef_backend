@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\Route;
 
 /*
 |--------------------------------------------------------------------------
-| Routes Fournisseur — BCEF / Seatle Expertise API
+| Routes Fournisseur — BCEF / CTEL  Expertise API
 |--------------------------------------------------------------------------
 | Préfixe : /v1/provider  (défini dans bootstrap/app.php)
 | Authentification : Laravel Sanctum (auth:sanctum)

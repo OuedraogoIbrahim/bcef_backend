@@ -113,7 +113,7 @@ class PaymentController extends Controller
             ?: Setting::get('payment_orange_merchant_number')
             ?: 'Non configuré';
         $accountName  = Setting::get('manual_payment_account_name')
-            ?: 'BCEF / Seatle Expertise';
+            ?: 'BCEF / CTEL  Expertise';
 
         // Créer un enregistrement de paiement en attente pour le tracking
         $payment = Payment::create([

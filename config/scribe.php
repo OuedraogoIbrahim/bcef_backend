@@ -11,10 +11,10 @@ use function Knuckles\Scribe\Config\removeStrategies;
 
 return [
     // The HTML <title> for the generated documentation.
-    'title' => 'BCEF / Seatle Expertise — API Documentation',
+    'title' => 'BCEF / CTEL  Expertise — API Documentation',
 
     // A short description of your API. Will be included in the docs webpage, Postman collection and OpenAPI spec.
-    'description' => 'API REST de la plateforme BCEF (Seatle Expertise). Gestion des fournisseurs (véhicules, électroménager, transport, location), clients, annonces, KYC et paiements.',
+    'description' => 'API REST de la plateforme BCEF (CTEL  Expertise). Gestion des fournisseurs (véhicules, électroménager, transport, location), clients, annonces, KYC et paiements.',
 
     // Text to place in the "Introduction" section, right after the `description`. Markdown and HTML are supported.
     'intro_text' => <<<'INTRO'
