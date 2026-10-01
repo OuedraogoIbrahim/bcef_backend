@@ -5,9 +5,11 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\Auth\LoginRequest;
 use App\Models\AuditLog;
+use App\Models\User;
 use App\Support\ApiErrorCode;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Hash;
 
 /**
  * AuthController — Gestion de l'authentification des administrateurs
@@ -23,20 +25,19 @@ class AuthController extends Controller
      */
     public function login(LoginRequest $request): JsonResponse
     {
-        $credentials = $request->only('email', 'password');
+        // Vérification manuelle des credentials — sans passer par le guard web (session)
+        // car on utilise Sanctum avec Bearer tokens uniquement.
+        $user = User::where('email', $request->email)->first();
 
-        if (! auth()->attempt($credentials)) {
+        if (! $user || ! Hash::check($request->password, $user->password)) {
             return response()->json([
                 'message' => 'Identifiants incorrects.',
                 'code' => ApiErrorCode::INVALID_CREDENTIALS,
             ], 401);
         }
 
-        $user = auth()->user();
-
         // Vérifier que le compte est actif
         if (! $user->is_active) {
-            auth()->logout();
             return response()->json([
                 'message' => ApiErrorCode::ACCOUNT_DEACTIVATED_MESSAGE,
                 'code' => ApiErrorCode::ACCOUNT_DEACTIVATED,
@@ -45,7 +46,6 @@ class AuthController extends Controller
 
         // Vérifier que l'utilisateur a bien le rôle admin ou un rôle non-système (personnalisé)
         if (! $user->hasAdminAccess()) {
-            auth()->logout();
             return response()->json([
                 'message' => 'Accès réservé aux administrateurs et au personnel autorisé.',
                 'code' => ApiErrorCode::WRONG_SPACE,
