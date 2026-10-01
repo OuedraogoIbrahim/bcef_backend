@@ -15,8 +15,11 @@ class DatabaseSeeder extends Seeder
             SettingSeeder::class,
             RolePermissionSeeder::class,
             CategorySeeder::class,
-            PublicationRateSeeder::class,
+            // PublicationRateSeeder::class,
             AdminUserSeeder::class,
+            TestProviderSeeder::class,
+            TestClientSeeder::class,
+
         ]);
     }
 }
