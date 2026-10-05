@@ -18,11 +18,14 @@ return [
 
     'allowed_methods' => ['*'],
 
-    // Origines du frontend en développement (Vite direct + Nginx Docker).
+    // Origines du frontend autorisées (dev local + production).
     'allowed_origins' => [
         'http://localhost:5173',
         'http://127.0.0.1:5173',
         'http://localhost',
+        'https://ctel.bcef.bf',
+        'https://ctelexpertise.com',
+        // 'https://www.ctelexpertise.com',
     ],
 
     'allowed_origins_patterns' => [],
